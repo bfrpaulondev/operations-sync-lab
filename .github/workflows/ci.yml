@@ -1,0 +1,37 @@
+name: Verify
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run check
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - name: Build Docker image and exercise health check
+        run: |
+          docker build --tag operations-sync:ci .
+          docker run --detach --rm --name sync-ci -p 127.0.0.1:3000:3000 operations-sync:ci
+          trap 'docker logs sync-ci; docker stop sync-ci' EXIT
+          curl --retry 12 --retry-connrefused --retry-delay 2 --fail --silent --show-error localhost:3000/healthz
+          curl --fail --silent --show-error localhost:3000/ | grep -q '<title>'

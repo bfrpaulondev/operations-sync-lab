@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: operations-sync-lab
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: COOKIE_SECURE
+        value: "true"
