@@ -1,0 +1,135 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Operations Sync Lab",
+    "version": "1.0.0",
+    "description": "Sandbox público de dados sintéticos. O cookie da sessão separa os cenários entre visitantes."
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "summary": "Estado do serviço",
+        "responses": { "200": { "description": "Serviço disponível" } }
+      }
+    },
+    "/api/state": {
+      "get": {
+        "summary": "Resumo da sessão, operações e trilho de auditoria",
+        "responses": { "200": { "$ref": "#/components/responses/Snapshot" } }
+      }
+    },
+    "/api/scenarios": {
+      "post": {
+        "summary": "Executa um cenário dentro da sessão atual",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["scenario"],
+                "additionalProperties": false,
+                "properties": {
+                  "scenario": {
+                    "enum": [
+                      "normal",
+                      "duplicate",
+                      "outage",
+                      "recover",
+                      "reset"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Snapshot" },
+          "400": { "description": "Cenário inválido" },
+          "409": { "description": "Limite de pedidos desta sessão atingido" },
+          "503": { "description": "Limite de sessões ativas atingido" }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "Snapshot": {
+        "description": "Fotografia do estado da sessão",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Snapshot" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Snapshot": {
+        "type": "object",
+        "required": ["mode", "orders", "events", "stats"],
+        "properties": {
+          "mode": { "enum": ["online", "offline"] },
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "reference",
+                "status",
+                "attempts",
+                "totalCents",
+                "createdAt",
+                "nextAttemptAt"
+              ],
+              "properties": {
+                "id": { "type": "string" },
+                "reference": { "type": "string" },
+                "status": { "enum": ["pending", "retry", "delivered", "dead"] },
+                "attempts": { "type": "integer" },
+                "totalCents": { "type": "integer" },
+                "createdAt": { "type": "string", "format": "date-time" },
+                "nextAttemptAt": {
+                  "type": ["string", "null"],
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "orderId", "type", "message", "createdAt"],
+              "properties": {
+                "id": { "type": "integer" },
+                "orderId": { "type": ["string", "null"] },
+                "type": { "type": "string" },
+                "message": { "type": "string" },
+                "createdAt": { "type": "string", "format": "date-time" }
+              }
+            }
+          },
+          "stats": {
+            "type": "object",
+            "required": [
+              "orders",
+              "delivered",
+              "retries",
+              "duplicates",
+              "erpRecords"
+            ],
+            "properties": {
+              "orders": { "type": "integer" },
+              "delivered": { "type": "integer" },
+              "retries": { "type": "integer" },
+              "duplicates": { "type": "integer" },
+              "erpRecords": { "type": "integer" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
