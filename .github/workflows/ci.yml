@@ -31,7 +31,10 @@ jobs:
       - name: Build Docker image and exercise health check
         run: |
           docker build --tag operations-sync:ci .
-          docker run --detach --rm --name sync-ci -p 127.0.0.1:3000:3000 operations-sync:ci
-          trap 'docker logs sync-ci; docker stop sync-ci' EXIT
-          curl --retry 12 --retry-connrefused --retry-delay 2 --fail --silent --show-error localhost:3000/healthz
-          curl --fail --silent --show-error localhost:3000/ | grep -q '<title>'
+          docker run --detach --name sync-ci -p 127.0.0.1:3000:3000 operations-sync:ci
+          trap 'docker logs sync-ci || true; docker rm --force sync-ci || true' EXIT
+          curl --retry 20 --retry-all-errors --retry-delay 2 --max-time 4 --fail --silent --show-error http://127.0.0.1:3000/healthz
+          curl --fail --silent --show-error http://127.0.0.1:3000/ -o /tmp/sync-index.html
+          grep -q '<title>' /tmp/sync-index.html
+          curl --fail --silent --show-error http://127.0.0.1:3000/openapi.json -o /tmp/sync-openapi.json
+          node -e "const c=require('/tmp/sync-openapi.json'); if(!c.paths['/api/scenarios']) process.exit(1)"
