@@ -1,0 +1,11 @@
+node_modules/
+web/dist/
+playwright-report/
+test-results/
+coverage/
+data/
+.env
+.env.*
+!.env.example
+*.sqlite*
+.DS_Store
